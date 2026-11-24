@@ -1034,7 +1034,7 @@ class PdfReportService {
     final why = ref.fromVideo
         ? '이 사고와의 관련성: 사고 영상에서 확인된 상황으로 검색된 근거입니다.'
         : '이 사고와의 관련성: 영상에서 직접 확인된 내용이 아니라, 사용자가 입력한 정황으로 검색된 근거입니다.';
-    final paragraphs = _paragraphs(ref.text);
+    final paragraphs = _paragraphs(_pdfSafe(ref.text));
     final widgets = <pw.Widget>[
       pw.Container(
         padding: const pw.EdgeInsets.fromLTRB(12, 9, 12, 4),
@@ -1048,7 +1048,7 @@ class PdfReportService {
               crossAxisAlignment: pw.CrossAxisAlignment.start,
               children: [
                 pw.Expanded(
-                    child: pw.Text(ref.title, style: _t(f, size: 10, bold: true))),
+                    child: pw.Text(_pdfSafe(ref.title), style: _t(f, size: 10, bold: true))),
                 pw.SizedBox(width: 6),
                 _badge(f, ref.isPrecedent ? '판례' : '조문',
                     bg: _fill, fg: _sub),
@@ -1096,6 +1096,31 @@ class PdfReportService {
   }
 
   /// 원문을 줄 단위로 나누고, 너무 긴 줄은 문장 경계에서 다시 나눈다.
+  // Characters missing from NotoSansKR (e.g. U+223C in law text) are replaced before drawing.
+  static const Map<String, String> _pdfCharMap = {
+    '\u223C': '~',
+    '\u2219': '\u00B7',
+    '\u2024': '.',
+    '\uA78F': '\u00B7',
+    '\u25BA': '\u25B6',
+    '\u2714': '\u2713',
+    '\u220E': '\u25A0',
+    '\u00A0': ' ',
+    '\u3000': ' ',
+    '\t': ' ',
+    '\u2028': '\n',
+    '\u2029': '\n',
+  };
+  static final RegExp _pdfInvisible =
+      RegExp('[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u00AD\u200B-\u200F\uFEFF]');
+
+  static String _pdfSafe(String text) {
+    var out = text.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
+    out = out.replaceAll(_pdfInvisible, '');
+    _pdfCharMap.forEach((from, to) => out = out.replaceAll(from, to));
+    return out;
+  }
+
   static List<String> _paragraphs(String text) {
     const maxChars = 450;
     final result = <String>[];
